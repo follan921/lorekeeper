@@ -130,7 +130,7 @@ export async function POST(request: Request) {
   const response: AnalyzeResponse = {
     engine: "local",
     engineNote: [
-      "Built-in local consistency engine (zero keys, runs on-device logic server-side; set BEDROCK_MODEL_ID or LLM_API_KEY to use a cloud model).",
+      "Deterministic state-machine checks against canonical story state (injuries, item ownership, secret knowledge, timeline).",
       ...notes,
     ].join(" "),
     ...result,
