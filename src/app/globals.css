@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: Georgia, "Times New Roman", "Songti SC", serif;
+  --font-sans: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto,
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --color-parchment: #f7f2e7;
+  --color-ink: #1c1917;
+  --color-ink-soft: #44403c;
+  --color-gold: #b45309;
+  --color-gold-bright: #d97706;
+  --color-night: #141210;
+  --color-night-soft: #1f1b18;
+  --color-night-line: #37302a;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}

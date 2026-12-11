@@ -1,0 +1,23 @@
+{
+  // LoreKeeper — AWS Amplify Gen 3 app configuration.
+  // Deploy with: aws amplifygen3 deploy            (preview environment)
+  //              aws amplifygen3 deploy -e production
+  // The backend block turns on managed PostgreSQL + sign-in (Amplify Auth).
+  // Schema lives in migrations/ as ordered SQL files; deploy applies them.
+  // Never put env vars or secrets in this file (use `aws amplifygen3 var set`).
+  "name": "lorekeeper",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "emailAndPassword": { "enabled": true }
+    }
+  },
+  "env": {
+    "preview": {},
+    "production": {}
+  }
+}
