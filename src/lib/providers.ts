@@ -26,7 +26,7 @@ You are given a story's world rules, the canonical state of its entities (charac
 Find factual contradictions between the draft and canonical state: injured characters using unusable limbs, characters displaying items they no longer possess, characters revealing secrets they do not know, and timeline regressions.
 Also extract genuine new state changes the draft establishes (transfers, injuries, secrets learned, healing).
 Reply with STRICT JSON only, no markdown fences, in this shape:
-{"alerts":[{"conflictType":"ITEM_OWNERSHIP|PHYSICAL_STATE|SECRET_LEAK|TIMELINE","entityName":"...","newTextQuote":"exact quote from draft","pastEvidenceQuote":"exact quote or state text from canon","pastChapterNumber":3,"aiSuggestion":"one minimal fix"}],"extractedChanges":[{"entityName":"...","stateChange":"...","evidenceQuote":"exact quote from draft"}]}
+{"alerts":[{"conflictType":"ITEM_OWNERSHIP|PHYSICAL_STATE|SECRET_LEAK|TIMELINE","entityName":"...","newTextQuote":"exact quote from draft","pastEvidenceQuote":"exact quote or state text from canon","pastChapterNumber":3,"aiSuggestion":"one minimal fix","fixedSentence":"full replacement sentence for newTextQuote, consistent with canon"}],"extractedChanges":[{"entityName":"...","stateChange":"...","evidenceQuote":"exact quote from draft"}]}
 Quote the draft exactly. If there are no contradictions, return an empty alerts array. Do not invent facts not present in the input.`;
 
 function buildUserPrompt(input: AnalyzeInput): string {
@@ -90,6 +90,10 @@ function parseProviderJson(
           ? a.pastChapterNumber
           : input.chapterNumber - 1,
       aiSuggestion: String(a.aiSuggestion ?? ""),
+      fixedSentence:
+        typeof a.fixedSentence === "string" && a.fixedSentence.trim()
+          ? a.fixedSentence
+          : undefined,
     }));
   const extractedChanges: ExtractedChange[] = (
     parsed.extractedChanges ?? []
@@ -117,7 +121,14 @@ export async function analyzeWithBedrock(
     "@aws-sdk/client-bedrock-runtime"
   );
   const client = new BedrockRuntimeClient({
-    region: process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? "us-east-1",
+    // The Amplify Gen 3 Bedrock integration injects BEDROCK_REGION (and
+    // BEDROCK_MODEL_ID); prefer it so the integration works with zero
+    // manual env vars.
+    region:
+      process.env.BEDROCK_REGION ??
+      process.env.AWS_REGION ??
+      process.env.AWS_DEFAULT_REGION ??
+      "us-east-1",
   });
   const response = await client.send(
     new ConverseCommand({

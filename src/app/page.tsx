@@ -74,32 +74,17 @@ export default function LandingPage() {
       </section>
 
       <section className="border-t border-[var(--color-night-line)]">
-        <div className="mx-auto max-w-6xl px-6 py-14">
-          <h2 className="font-display text-2xl">The three hidden plot holes</h2>
-          <ol className="mt-6 grid gap-4 text-stone-300 sm:grid-cols-3">
-            <li className="rounded-xl bg-[var(--color-night-soft)] p-5">
-              <span className="font-semibold text-red-400">PHYSICAL_STATE</span>
-              <p className="mt-2">
-                A shattered right arm, bound in a splint since Ep 3 — suddenly
-                drawing a heavy broadsword.
-              </p>
-            </li>
-            <li className="rounded-xl bg-[var(--color-night-soft)] p-5">
-              <span className="font-semibold text-red-400">ITEM_OWNERSHIP</span>
-              <p className="mt-2">
-                The Royal Signet Ring was stolen in Ep 4. It cannot glint on
-                its former owner&apos;s finger in Ep 6.
-              </p>
-            </li>
-            <li className="rounded-xl bg-[var(--color-night-soft)] p-5">
-              <span className="font-semibold text-red-400">SECRET_LEAK</span>
-              <p className="mt-2">
-                Captain Mira still believes he is a commoner in Ep 5. She
-                cannot kneel and whisper “Your Highness” in Ep 6.
-              </p>
-            </li>
-          </ol>
-          <div className="mt-10 text-center">
+        <div className="mx-auto max-w-6xl px-6 py-14 text-center">
+          <h2 className="font-display text-2xl">
+            Three contradictions are hiding in Episode 6.
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl leading-relaxed text-stone-300">
+            Can your eye catch them before LoreKeeper does? Open the judge
+            demo, load the Episode 6 draft, and run the check — in English,
+            or switch to the Chinese short-drama sample 《凤印失窃夜》 and
+            hunt the same three kinds of plot holes in 中文.
+          </p>
+          <div className="mt-10">
             <Link
               href="/demo"
               className="inline-block rounded-full bg-amber-600 px-8 py-4 font-semibold text-white transition hover:bg-amber-500"

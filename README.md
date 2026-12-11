@@ -9,6 +9,14 @@ without manual wiki entry, and catches plot holes ("eating one's own lore")
 in newly pasted drafts, with exact evidence quotes from both the new draft
 and past canon.
 
+## AWS Agent Toolkit proof
+
+This project was built with the **AWS Agent Toolkit** `aws-amplify` skill
+installed at [`.agent/skills/aws-amplify/`](.agent/skills/aws-amplify/)
+(SKILL.md + references, committed in this repo). Installation details,
+tool versions, and the exact commands used are recorded in
+[`AGENT_TOOLKIT_PROOF.md`](AGENT_TOOLKIT_PROOF.md).
+
 ## Judge demo (no sign-up, 5 seconds)
 
 1. Open the landing page and click **Launch Judge Demo (No Sign-Up)**.

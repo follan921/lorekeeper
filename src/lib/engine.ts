@@ -47,6 +47,10 @@ interface SecretFact {
   unknownTo: string[];
   chapter: number;
   evidence: string;
+  /** How the uninformed character addresses the secret-holder under cover. */
+  coverAddress?: string;
+  /** Neutral in-scene line used to build the Apply Fix replacement. */
+  neutralLine?: string;
 }
 
 export interface AnalyzeInput {
@@ -91,7 +95,9 @@ export function aliasesFor(name: string): string[] {
     if (first) out.add(first);
     out.add(parts.filter((p) => !titles.has(p.toLowerCase())).join(" "));
   }
-  return [...out].filter((a) => a.length >= 3);
+  return [...out].filter(
+    (a) => a.length >= 3 || (/[\u4e00-\u9fff]/.test(a) && a.length >= 2),
+  );
 }
 
 function mentions(sentence: string, aliases: string[]): boolean {
@@ -189,6 +195,8 @@ function collectFacts(input: AnalyzeInput) {
           chapter,
           str(state.secret) || entity.name,
         ),
+        coverAddress: str(state.coverAddress) || undefined,
+        neutralLine: str(state.neutralLine) || undefined,
       });
     }
   }
@@ -293,6 +301,140 @@ function samePerson(a: string, b: string): boolean {
   return na === nb || na.includes(nb) || nb.includes(na);
 }
 
+// ---------------------------------------------------------------------------
+// Apply Fix replacement sentences.
+//
+// Each alert carries a concrete `fixedSentence` that can replace the
+// contradictory quote in the draft verbatim. Derivation is transform-first:
+// swap the injured limb for the healthy side, take the item off the wrong
+// person's hand, neutralize kneeling/royal address. When a transform cannot
+// produce a clean sentence, fall back to a canon-true template sentence
+// built from the same facts that raised the alert. Secret entities may
+// carry `coverAddress` / `neutralLine` in canonicalState so the replacement
+// speech sounds like the cover identity, not the secret one.
+// ---------------------------------------------------------------------------
+
+function isChinese(text: string): boolean {
+  return /[\u4e00-\u9fff]/.test(text);
+}
+
+function fixPhysicalSentence(sentence: string, fact: InjuryFact): string {
+  const good = fact.side === "right" ? "left" : "right";
+  if (isChinese(sentence)) {
+    const badZh = fact.side === "right" ? "右" : "左";
+    const goodZh = fact.side === "right" ? "左" : "右";
+    let out = sentence
+      .replace(new RegExp(`${badZh}手`, "g"), `${goodZh}手`)
+      .replace(new RegExp(`${badZh}臂`, "g"), `${goodZh}臂`);
+    if (!/(夹板|吊带|绷带)/.test(out)) {
+      out = out.replace(/([。！？])\s*$/, `，受伤的${badZh}臂仍由夹板固定着，护在身侧$1`);
+    }
+    return out;
+  }
+  let out = sentence.replace(
+    new RegExp(`\\bwith (his|her|their) ${fact.side} (hand|arm|fist)\\b`, "i"),
+    (_m, pron: string, part: string) =>
+      `with ${pron} ${good} ${part}, ${pron} splinted ${fact.side} arm held tight against ${pron} ribs`,
+  );
+  if (out === sentence) {
+    out = sentence.replace(
+      new RegExp(`\\b${fact.side} (hand|arm|fist)\\b`, "i"),
+      `${good} $1`,
+    );
+  }
+  return out;
+}
+
+function fixItemSentence(
+  sentence: string,
+  fact: HolderFact,
+  possessor: StoryEntity,
+): string {
+  const item = fact.item.name;
+  if (isChinese(sentence)) {
+    return `${possessor.name}摸向袖中，却摸了个空——${item}早已不在其身上，自第${fact.chapter}集起便在${fact.holder}手中。`;
+  }
+  // "…glint off the Royal Signet Ring on his finger" -> bare finger instead.
+  const bareFinger = new RegExp(
+    `(the\\s+)?${item.replace(/^The\s+/i, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+on\\s+(his|her|their)\\s+finger`,
+    "i",
+  );
+  if (bareFinger.test(sentence)) {
+    return sentence.replace(
+      bareFinger,
+      (_m, _the: string, pron: string) =>
+        `the bare skin of ${pron} finger where ${item} used to sit`,
+    );
+  }
+  const wearing = new RegExp(
+    `\\b(wore|wearing|wears|held up|holds up|displayed|displaying|brandished)\\s+(the\\s+)?${item.replace(/^The\s+/i, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+    "i",
+  );
+  if (wearing.test(sentence)) {
+    return sentence.replace(
+      wearing,
+      `reached for ${item} and found it gone — it had been with ${fact.holder} since Ep ${fact.chapter}`,
+    );
+  }
+  return `${possessor.name} did not have ${item} — it had been with ${fact.holder} since Ep ${fact.chapter}.`;
+}
+
+function fixSecretSentence(
+  quote: string,
+  fact: SecretFact,
+  personName: string,
+): string {
+  const cover = fact.coverAddress;
+  if (isChinese(quote)) {
+    const sentences = splitSentences(quote);
+    const first = (sentences[0] ?? quote)
+      .replace(/当即单膝跪下，低头行礼/g, "停下脚步，上下打量着她")
+      .replace(/单膝跪下/g, "停下脚步")
+      .replace(/跪下/g, "站定")
+      .replace(/低头行礼/g, "微微点头");
+    if (fact.neutralLine) {
+      return `${first}“${fact.neutralLine}”`;
+    }
+    const rest = sentences
+      .slice(1)
+      .join("")
+      .replace(/殿下|陛下/g, cover ?? "姑娘");
+    return rest ? `${first}${rest}` : first;
+  }
+  let out = quote
+    .replace(
+      /dropped to (?:one|his|her) knee and bowed (his|her) head/i,
+      (_m, pron: string) =>
+        `stopped where ${pron === "her" ? "she" : "he"} stood, eyeing him as the commoner she believed him to be`,
+    )
+    .replace(
+      /dropped to (one|his|her) knee/i,
+      (_m, pron: string) =>
+        `stopped where ${pron === "her" ? "she" : pron === "his" ? "he" : "they"} stood`,
+    )
+    .replace(/\bknelt\b/i, "stood his ground")
+    .replace(/bowed (his|her) head/i, "nodded curtly")
+    .replace(/bowed low/i, "nodded curtly");
+  if (fact.neutralLine) {
+    // Replace the quoted royal speech with the cover-identity line, keeping
+    // the narrative beat before it.
+    const speechStart = out.search(/['‘“]/);
+    if (speechStart >= 0) {
+      const before = out.slice(0, speechStart).trim();
+      return `${before} '${fact.neutralLine}'`;
+    }
+    return `${out} '${fact.neutralLine}'`;
+  }
+  out = out.replace(
+    /your highness|your majesty|my prince|my princess|my king|my queen/gi,
+    cover ?? "friend",
+  );
+  if (/awaiting your return|return to the capital|the throne|your crown/i.test(out)) {
+    return `${personName} addressed him as she always had — a loyal commoner, nothing more.`;
+  }
+  return out;
+}
+
 export function analyzeLocally(input: AnalyzeInput): {
   alerts: DetectedAlert[];
   extractedChanges: ExtractedChange[];
@@ -329,9 +471,12 @@ export function analyzeLocally(input: AnalyzeInput): {
           newTextQuote: sentence,
           pastEvidenceQuote: fact.evidence,
           pastChapterNumber: fact.chapter,
-          aiSuggestion: `Keep the injury real: have ${aliasesFor(fact.character.name).at(-1)} act with the ${
-            fact.side === "right" ? "left" : "right"
-          } side instead, or show the ${fact.limb} failing them — e.g. rewrite the action one-handed and let the splint cost them something in the scene.`,
+          fixedSentence: fixPhysicalSentence(sentence, fact),
+          aiSuggestion: isChinese(sentence)
+            ? `伤势不能凭空消失：让${fact.character.name}改用${fact.side === "right" ? "左" : "右"}手行动，或写出受伤的${fact.side === "right" ? "右" : "左"}臂使不上力的代价——单手应敌，夹板的存在感正是戏。`
+            : `Keep the injury real: have ${aliasesFor(fact.character.name).at(-1)} act with the ${
+                fact.side === "right" ? "left" : "right"
+              } side instead, or show the ${fact.limb} failing them — e.g. rewrite the action one-handed and let the splint cost them something in the scene.`,
         });
       }
     }
@@ -352,7 +497,10 @@ export function analyzeLocally(input: AnalyzeInput): {
         newTextQuote: sentence,
         pastEvidenceQuote: fact.evidence,
         pastChapterNumber: fact.chapter,
-        aiSuggestion: `${fact.item.name} is currently with ${fact.holder} (Ep ${fact.chapter}). Either remove it from ${possessor.name} here, or add an earlier beat where ${possessor.name} recovers it from ${fact.holder} on the page.`,
+        fixedSentence: fixItemSentence(sentence, fact, possessor),
+        aiSuggestion: isChinese(sentence)
+          ? `${fact.item.name}自第${fact.chapter}集起便在${fact.holder}手中。此处要么让${possessor.name}摸个空，要么先在前文写一场夺回${fact.item.name}的戏。`
+          : `${fact.item.name} is currently with ${fact.holder} (Ep ${fact.chapter}). Either remove it from ${possessor.name} here, or add an earlier beat where ${possessor.name} recovers it from ${fact.holder} on the page.`,
       });
     }
 
@@ -376,12 +524,14 @@ export function analyzeLocally(input: AnalyzeInput): {
         const next = sentences[i + 1] ?? "";
         let quote =
           prev && mentions(prev, aliases) && !mentions(sentence, aliases)
-            ? context
+            ? isChinese(sentence)
+              ? `${prev}${sentence}`
+              : context
             : sentence;
         // Include a following quoted address ("'Your Highness,' she
         // whispered…") so the evidence shows the actual leak.
         if (/your highness|your majesty|殿下|陛下/i.test(next) && !quote.includes(next)) {
-          quote = `${quote} ${next}`;
+          quote = isChinese(next) ? `${quote}${next}` : `${quote} ${next}`;
         }
         pushAlert(`secret:${fact.secret.id}:${personName}`, {
           conflictType: "SECRET_LEAK",
@@ -390,7 +540,10 @@ export function analyzeLocally(input: AnalyzeInput): {
           newTextQuote: quote,
           pastEvidenceQuote: fact.evidence,
           pastChapterNumber: fact.chapter,
-          aiSuggestion: `As of Ep ${fact.chapter}, ${personName} does not know: ${fact.description}. Either keep their address neutral here, or write the discovery beat first — the moment they learn it is a scene worth having on the page.`,
+          fixedSentence: fixSecretSentence(quote, fact, personName),
+          aiSuggestion: isChinese(quote)
+            ? `截至第${fact.chapter}集，${personName}并不知道：${fact.description}。此处要么保持中性的称呼，要么先写他得知真相的那场戏——揭晓的瞬间值得单独成场。`
+            : `As of Ep ${fact.chapter}, ${personName} does not know: ${fact.description}. Either keep their address neutral here, or write the discovery beat first — the moment they learn it is a scene worth having on the page.`,
         });
       }
     }
@@ -416,6 +569,9 @@ export function analyzeLocally(input: AnalyzeInput): {
           newTextQuote: sentence,
           pastEvidenceQuote: `Ep ${lastDay.chapter} is already set on Day ${lastDay.day}.`,
           pastChapterNumber: lastDay.chapter,
+          fixedSentence: sentence
+            .replace(/\bday\s*\d+\b/i, `Day ${lastDay.day}`)
+            .replace(/第\s*\d+\s*天/, `第${lastDay.day}天`),
           aiSuggestion: `The story had reached Day ${lastDay.day} by Ep ${lastDay.chapter}. Move this draft to Day ${lastDay.day} or later, or mark it explicitly as a flashback.`,
         });
         break;

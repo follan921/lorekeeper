@@ -60,6 +60,8 @@ export interface ConsistencyAlert {
   pastEvidenceQuote: string;
   pastChapterNumber: number;
   aiSuggestion: string;
+  /** Concrete replacement sentence for one-click Apply Fix, when derivable. */
+  fixedSentence?: string;
   status: AlertStatus;
 }
 
@@ -72,6 +74,8 @@ export interface DetectedAlert {
   pastEvidenceQuote: string;
   pastChapterNumber: number;
   aiSuggestion: string;
+  /** Concrete replacement sentence for one-click Apply Fix, when derivable. */
+  fixedSentence?: string;
 }
 
 /** Shape returned by POST /api/analyze-chapter (Step B). */
