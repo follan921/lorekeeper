@@ -8,7 +8,7 @@
   "name": "lorekeeper",
   "deploy": {
     "install": "npm ci",
-    "build": "npm run build",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
   },
   "backend": {
